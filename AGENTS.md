@@ -29,6 +29,7 @@
 - **幀率治理（render.js `loop()`）**：量的是 rAF 回呼的節拍（不論該幀有沒有畫，所以閒置節流時照樣在量）；低於 40 fps 只降內部解析度，低於 26 才定格。30 Hz 是合法的畫面更新率（iOS 低耗電模式、省電模式），不是跑不動；不要把定格門檻調回 30 以上。
 - **改首頁 Hero 標題文案時**（三語）：`.hero-title` 每個字元各包一個 `<span class="c">`、每行 span 帶 `aria-hidden="true"`、`<h1>` 的 `aria-label` 要同步成整句（check §6 會擋）；CJK 仍要同步 `&text=`。
 - **`.marquee` 是頁尾句的裝飾性重複**：文字必須逐字等於該頁 `<footer>` 最後一句，改頁尾句要一起改（check §6 會擋）；不要把新文案放進跑馬燈；項目數必須是偶數（軌道以一半寬度循環）。
+- **繁中台灣用語（check §14，2026-12-02）**：`scripts/zh-tw-terms.json` 是 Neblux／Fasti 共用字表的原樣複製（`scripts/` 不部署）；本機讀得到 `D:/LINKU/Neblux/config/zh-tw-terms.json` 時內容不同即 FAIL——共用字表改了要三份一起改。例外寫在字表 exceptions，`file` 用 `web/<路徑>`。
 - **改 `check.mjs` 的正則後要做變異測試**：故意寫一個違規、確認它 FAIL，再還原。2026-11-14 發現三條護欄的 `\b` 被寫成字面退格字元，從沒擋過東西——用腳本或 heredoc 產生含反斜線的程式碼時特別容易發生，寫完用 `grep -P '[\x00-\x08]'` 掃一次。
 - 支柱章節的 `.pin-stage` 只在寬 ≥900／高 ≥600 且非 reduced-motion 時由 main.js 開啟釘選；其餘情況就是一般清單。新增第四個支柱前先讀 main.js 的 `ticks.length === 3` 與 styles.css 的 `/ 03`、`height: 400vh`。
 - **頁內搜尋（Ctrl+F）要找得到也看得到（2026-11-16，T4）**：不在台上的支柱由 main.js 停在畫面外（`--off`：往左 200vw，高度對齊它那段捲動的中間），搜尋命中時瀏覽器的原生捲動會把它帶上台——不要改回「疊在舞台上、只靠透明隱藏」，也不要用 `scrollTo`／`scrollIntoView` 去補。逐字遮罩（`.w`／`.wi`）只在字移動時是 `inline-block`（`w-mask` 動畫），靜止時是一般行內文字，因為 Chromium 的搜尋不跨 `inline-block` 比對片語；遮罩用 `overflow: clip`（`hidden` 會被搜尋捲動）。代價是動畫結束時有 0～1px 次像素位移。Hero 大標題整句仍搜不到（捲出動畫需要各行是 `inline-block`）。

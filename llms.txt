@@ -1,0 +1,19 @@
+# LINKU
+
+> LINKU (also written Linku Tech) is an early-stage technology venture at the boundary of artificial intelligence and the physical world. It builds edge AI, control systems, and small, customizable intelligent machines that perceive, decide, and act in reality — using software–hardware co-design to get more out of the hardware.
+
+Active since 2026, based in Taipei, Taiwan. Not yet a registered company. Founder: Riku.
+
+## Pages
+- [Home](https://linku.tech/): what LINKU works on, its principles, and current work
+- [About](https://linku.tech/about/): focus, approach, and public projects
+- [Technology](https://linku.tech/technology/): the approach, with a simulated control comparison (a simulated illustration, not physical hardware validation)
+- The same pages in Traditional Chinese (https://linku.tech/zh/) and Japanese (https://linku.tech/ja/)
+
+## Public knowledge projects
+- [Neblux](https://neblux.linku.tech/): an interactive, cross-domain knowledge graph that explores how ideas across fields connect.
+- [Fasti](https://fasti.linku.tech/en/): a research preview that sets historical figures' contributions to humanity on a world map and timeline, with a provisional ranking for each century and source links. No ads, not for profit. Traditional Chinese: https://fasti.linku.tech/
+
+## Contact
+- Email: info@linku.tech
+- GitHub: https://github.com/linkuofficial

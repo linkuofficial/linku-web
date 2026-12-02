@@ -49,6 +49,10 @@
  *     .gitignore 忽略）都要歸類為「公開」「平台設定」或「被 .vercelignore
  *     排除」——規則檔與工具檔不會默默上線，頁面與資源也不會被誤排除
  *     （需要 git；.vercelignore 只接受「名稱」「名稱/」兩種寫法）
+ * 14. 繁中只用台灣用語（2026-12-02）：用 Neblux／Fasti 共用的字表（原樣複製在
+ *     scripts/zh-tw-terms.json）掃 zh/ 三頁與 404 繁中段落；本機讀得到
+ *     Neblux 那份時比對兩份內容相同
+ *  （§7 另含三站實體契約：Organization @id、logo、sameAs，2026-12-02）
  *
  * 檢查範圍與已知限制（改動站台結構前先讀）：
  *  - 「CJK 字元」定義：漢字（U+4E00–9FFF、擴展A U+3400–4DBF、相容區 U+F900–FAFF）、
@@ -74,6 +78,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const SITE = 'https://linku.tech';
 const HREFLANG_KEYS = ['en', 'zh-Hant', 'ja', 'x-default'];
+// 三站實體契約（linku-company-facts.md「Structured data contract」）
+const ORG_ID = 'https://linku.tech/#org';
+const ORG_LOGO = 'https://linku.tech/assets/icon-512.png';
+const ORG_PROJECTS = ['https://neblux.linku.tech/', 'https://fasti.linku.tech/'];
 
 let passCount = 0;
 let failCount = 0;
@@ -760,10 +768,12 @@ console.log('=== 7. 對外可信度與結構化資料一致性 ===');
     /performance beyond its spec/i, /越用越強/, /資料亦始終留存本地/,
     /使うほど賢く/, /データは手元に留まります/,
   ];
+  if (!fs.existsSync(path.join(ROOT, 'assets', 'icon-512.png'))) issues.push('assets/icon-512.png 不存在（Organization.logo 指向它）');
   for (const p of pages) {
     for (const pattern of banned) {
       if (pattern.test(p.html)) issues.push(p.rel + ' — 仍含未加條件的對外承諾：' + pattern);
     }
+    if (p.html.includes('linku.tech/#organization')) issues.push(p.rel + ' — 舊的實體 ID「#organization」：一律用 ' + ORG_ID);
     const ldScripts = [...p.html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     if (ldScripts.length !== 1) {
       issues.push(p.rel + ' — Organization JSON-LD 數量為 ' + ldScripts.length + '（預期 1）');
@@ -777,6 +787,27 @@ console.log('=== 7. 對外可信度與結構化資料一致性 ===');
       if (org.foundingDate !== '2026') issues.push(p.rel + ' — JSON-LD foundingDate 應為 inception year 2026');
       if (!Array.isArray(org.sameAs) || !org.sameAs.includes('https://github.com/linkuofficial')) {
         issues.push(p.rel + ' — JSON-LD sameAs 缺少官方 GitHub');
+      }
+      // 三站共用的實體契約（facts「Structured data contract」，2026-12-02）：完整的 Organization 只在本站，
+      // Neblux／Fasti 用同一個 @id 參照它；sameAs 列兩個公開專案；Neblux 的 Instagram 是專案帳號、不進這裡
+      if (org['@id'] !== ORG_ID) issues.push(p.rel + ' — Organization @id 應為 ' + ORG_ID + '（三站共用的實體 ID）');
+      for (const url of ORG_PROJECTS) {
+        if (!Array.isArray(org.sameAs) || !org.sameAs.includes(url)) issues.push(p.rel + ' — JSON-LD sameAs 缺少 ' + url);
+      }
+      if (org.sameAs !== undefined && !Array.isArray(org.sameAs)) {
+        issues.push(p.rel + ' — Organization.sameAs 應為陣列');
+      } else if ((org.sameAs || []).some((url) => typeof url === 'string' && /instagram\.com/i.test(url))) {
+        issues.push(p.rel + ' — Organization.sameAs 不放 Instagram（neblux.world 是 Neblux 的專案帳號）');
+      }
+      const logoOk = Boolean(
+        org.logo && typeof org.logo === 'object'
+        && org.logo['@type'] === 'ImageObject'
+        && org.logo.url === ORG_LOGO
+        && org.logo.width === 512
+        && org.logo.height === 512,
+      );
+      if (!logoOk) {
+        issues.push(p.rel + ' — Organization.logo 應為 ' + ORG_LOGO + ' 的 512×512 ImageObject 物件');
       }
       const lang = p.expectedLang;
       if (!descriptions.has(lang)) descriptions.set(lang, new Map());
@@ -801,7 +832,7 @@ console.log('=== 7. 對外可信度與結構化資料一致性 ===');
     const page = pages.find((p) => p.rel === rel);
     if (!page || !pattern.test(page.html)) issues.push(rel + ' — 對外起始年份用字不符 facts 決議');
   }
-  if (issues.length === 0) pass('三語承諾用字、活動起始年份與 Organization JSON-LD 一致');
+  if (issues.length === 0) pass('三語承諾用字、活動起始年份與 Organization JSON-LD 一致（@id、logo、sameAs 照三站實體契約）');
   else for (const issue of issues) fail(issue);
 }
 
@@ -1180,7 +1211,7 @@ console.log('=== 13. 部署範圍（哪些檔案會出現在 linku.tech） ===')
     const dirs = parts.slice(0, -1);
     return rules.find((r) => (r.dirOnly ? dirs : parts).includes(r.name));
   };
-  const PUBLIC_ROOT_FILES = new Set(['404.html', 'favicon.ico', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml']);
+  const PUBLIC_ROOT_FILES = new Set(['404.html', 'favicon.ico', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml', 'llms.txt']);
   const PLATFORM_FILES = new Set(['vercel.json', '.vercelignore', '.gitignore']);
   const isPublic = (rel) => PUBLIC_ROOT_FILES.has(rel) || rel.startsWith('assets/') || /(^|\/)index\.html$/.test(rel);
 
@@ -1206,6 +1237,141 @@ console.log('=== 13. 部署範圍（哪些檔案會出現在 linku.tech） ===')
   }
   if (files && issues.length === 0) {
     pass('repo 的 ' + files.length + ' 個檔案都已歸類：' + publicCount + ' 個公開、' + excludedCount + ' 個被 .vercelignore 排除、其餘為平台設定');
+  } else for (const issue of issues) fail(issue);
+}
+
+// ---------- 14. 繁中只用台灣用語（2026-12-02） ----------
+// 凜空 2026-11-24：「未來再也不能出現採用中國用語」。字表是 Neblux 與 Fasti 共用的那一份，
+// 原樣複製在 scripts/zh-tw-terms.json（scripts/ 不部署）；本機讀得到 Neblux 那份就比對內容，
+// 不同即 FAIL（三份要一起改）。CI 只有本 repo，讀不到就略過比對。
+// 掃描範圍：zh/ 三頁的可見文字、<title>、meta content、aria-label／title／alt 屬性、JSON-LD 的字串值，
+// 以及 404.html 的 lang="zh-Hant" 段落。<link> 的 href（含 &text= 字集）不掃。
+// 例外寫在字表的 exceptions，file 寫成「web/<相對路徑>」（字表裡其他例外屬於 Neblux／Fasti）。
+console.log('');
+console.log('=== 14. 繁中台灣用語（共用字表） ===');
+{
+  const issues = [];
+  let table = null;
+  let loaded = false;
+  try {
+    table = JSON.parse(readText(path.join(__dirname, 'zh-tw-terms.json')));
+    loaded = true;
+  } catch (err) {
+    issues.push('scripts/zh-tw-terms.json 讀不到或不是 JSON：' + err.message);
+  }
+  let compared = false;
+  let validRuleCount = 0;
+  if (loaded) {
+    if (!table || typeof table !== 'object' || Array.isArray(table) || !Array.isArray(table.rules) || table.rules.length === 0) {
+      issues.push('scripts/zh-tw-terms.json 格式無效或缺少非空 rules 陣列');
+    } else if (table.exceptions !== undefined && !Array.isArray(table.exceptions)) {
+      issues.push('scripts/zh-tw-terms.json 的 exceptions 必須為陣列');
+    } else {
+      const shared = path.resolve(ROOT, '..', 'Neblux', 'config', 'zh-tw-terms.json');
+      if (fs.existsSync(shared)) {
+        compared = true;
+        let otherParsed = false;
+        let other = null;
+        try {
+          other = JSON.parse(readText(shared));
+          otherParsed = true;
+        } catch (err) {
+          issues.push('Neblux 共用字表 ' + shared + ' 不是合法 JSON：' + err.message);
+        }
+        if (otherParsed && JSON.stringify(other) !== JSON.stringify(table)) {
+          issues.push('scripts/zh-tw-terms.json 與 ' + shared + ' 內容不同：共用字表改了要 Neblux、Fasti、web 三份一起改');
+        }
+      }
+      const rules = [];
+      for (const r of table.rules) {
+        if (!r || typeof r.id !== 'string' || typeof r.find !== 'string' || !r.find) {
+          issues.push('scripts/zh-tw-terms.json 含無效規則項目：' + JSON.stringify(r));
+          continue;
+        }
+        if (/[\x00-\x08]/.test(r.find)) {
+          issues.push('scripts/zh-tw-terms.json 規則 ' + r.id + ' 含控制字元');
+          continue;
+        }
+        try {
+          rules.push({ id: r.id, tw: r.tw, re: new RegExp(r.find, 'gu') });
+        } catch (err) {
+          issues.push('scripts/zh-tw-terms.json 規則 ' + r.id + ' 正則無效：' + err.message);
+        }
+      }
+      validRuleCount = rules.length;
+      const exceptions = table.exceptions || [];
+      const safeSlice = (str, start, end) => {
+        let s = Math.max(0, start);
+        let e = Math.min(str.length, end);
+        if (s > 0 && s < str.length) {
+          const c = str.charCodeAt(s);
+          if (c >= 0xDC00 && c <= 0xDFFF) s--;
+        }
+        if (e > 0 && e < str.length) {
+          const c = str.charCodeAt(e - 1);
+          if (c >= 0xD800 && c <= 0xDBFF) e++;
+        }
+        return str.slice(s, e);
+      };
+      const exempt = (rel, ruleId, fullText, at, len) => exceptions.some((e) => {
+        if (!e || e.file !== 'web/' + rel || e.rule !== ruleId || typeof e.context !== 'string' || !e.context) return false;
+        let pos = fullText.indexOf(e.context);
+        while (pos !== -1) {
+          if (pos <= at && pos + e.context.length >= at + len) return true;
+          pos = fullText.indexOf(e.context, pos + 1);
+        }
+        return false;
+      });
+      const scan = (rel, text) => {
+        for (const r of rules) {
+          r.re.lastIndex = 0;
+          for (const m of text.matchAll(r.re)) {
+            const at = m.index;
+            if (exempt(rel, r.id, text, at, m[0].length)) continue;
+            const snippet = safeSlice(text, at - 8, at + m[0].length + 8);
+            issues.push(rel + ' — 「' + m[0] + '」不是台灣用語（規則 ' + r.id + (r.tw ? '，台灣寫法「' + r.tw + '」' + (r.tw.includes('{') ? '（{1} 指第一個括號）' : '') : '，需人工改') + '）：…' + snippet + '…');
+          }
+        }
+      };
+      const SCANNED_ATTRS = ['content', 'aria-label', 'title', 'alt'];
+      const collectSubtreeParts = (rootNode) => {
+        const parts = [textOf(rootNode)];
+        walk(rootNode, (node) => {
+          if (!node.attrs || node.tag === 'link') return;
+          for (const name of SCANNED_ATTRS) if (typeof node.attrs[name] === 'string') parts.push(decodeEntities(node.attrs[name]));
+        });
+        return parts;
+      };
+      const stringsOf = (value, out) => {
+        if (typeof value === 'string') out.push(value);
+        else if (Array.isArray(value)) value.forEach((v) => stringsOf(v, out));
+        else if (value && typeof value === 'object') Object.values(value).forEach((v) => stringsOf(v, out));
+        return out;
+      };
+      for (const p of pages.filter((pg) => pg.expectedLang === 'zh-Hant')) {
+        const tree = parseHTMLTree(p.html);
+        const parts = collectSubtreeParts(tree);
+        const title = p.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+        if (title) parts.push(decodeEntities(title[1]));
+        for (const m of p.html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+          try { parts.push(...stringsOf(JSON.parse(m[1]), [])); } catch { /* §7 會報 JSON-LD 解析錯誤 */ }
+        }
+        scan(p.rel, parts.join('\n'));
+      }
+      if (notFound) {
+        const scanTopZhNodes = (node) => {
+          if (node.attrs && node.attrs.lang === 'zh-Hant') {
+            scan('404.html', collectSubtreeParts(node).join('\n'));
+            return;
+          }
+          if (node.children) for (const c of node.children) scanTopZhNodes(c);
+        };
+        scanTopZhNodes(parseHTMLTree(notFound.html));
+      }
+    }
+  }
+  if (issues.length === 0) {
+    pass('繁中頁與 404 繁中段落沒有非台灣用語（' + validRuleCount + ' 條規則' + (compared ? '；字表與 Neblux 那份相同' : '；本機無 Neblux，未比對字表') + '）');
   } else for (const issue of issues) fail(issue);
 }
 
